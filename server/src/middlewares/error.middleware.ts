@@ -44,8 +44,8 @@ export const globalErrorHandler: ErrorRequestHandler = (
     success: false,
     statusCode,
     message,
-    ...(errors && { errors }),
-    ...(env.NODE_ENV === 'development' && { stack: err.stack }),
+    ...(errors ? { errors } : {}),
+    ...(env.NODE_ENV === 'development' ? { stack: err.stack } : {}),
     timestamp: new Date().toISOString(),
   };
 
