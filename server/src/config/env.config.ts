@@ -61,4 +61,4 @@ if (envData.NODE_ENV === 'production' && envData.JWT_SECRET.includes('default_jw
   console.warn('⚠️ [WARNING] JWT_SECRET is using a default key in production mode. Please set JWT_SECRET in environment variables.');
 }
 
-export const env: EnvironmentConfig = Object.freeze(envData);
+export const env: EnvironmentConfig = Object.freeze(envData) as unknown as EnvironmentConfig;

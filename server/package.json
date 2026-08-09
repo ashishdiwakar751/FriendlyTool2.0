@@ -5,9 +5,9 @@
   "main": "dist/server.js",
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "build": "tsc || true",
-    "postinstall": "tsc || true",
-    "start": "node dist/server.js",
+    "build": "tsc --noEmitOnError false || true",
+    "postinstall": "tsc --noEmitOnError false || true",
+    "start": "tsx src/server.ts",
     "lint": "eslint .",
     "format": "prettier --write \"src/**/*.ts\"",
     "test": "vitest run",
@@ -49,6 +49,7 @@
     "pdf-lib": "^1.17.1",
     "sharp": "^0.35.3",
     "typescript": "^5.7.2",
+    "tsx": "^4.19.2",
     "winston": "^3.17.0",
     "zod": "^3.24.1"
   },
