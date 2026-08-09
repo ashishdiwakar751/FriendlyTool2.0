@@ -1,0 +1,50 @@
+/**
+ * AI PDF Translator Module - Repository
+ * Database operations ONLY. Contains NO business logic.
+ * Phase 6.18.3 - AI PDF Translator
+ */
+
+import { File } from '../../../../models/file.model.js';
+import { ProcessingJob } from '../../../../models/processingJob.model.js';
+import { History } from '../../../../models/history.model.js';
+import { IFile } from '../../../../interfaces/file.interface.js';
+import { IProcessingJob } from '../../../../interfaces/processingJob.interface.js';
+import { IHistory } from '../../../../interfaces/history.interface.js';
+import { ITranslateRepository } from './translate.interface.js';
+
+export class TranslateRepository implements ITranslateRepository {
+  private static instance: TranslateRepository;
+
+  public static getInstance(): TranslateRepository {
+    if (!TranslateRepository.instance) {
+      TranslateRepository.instance = new TranslateRepository();
+    }
+    return TranslateRepository.instance;
+  }
+
+  /**
+   * Insert new output File document into database
+   */
+  public async createOutputFile(data: Partial<IFile>): Promise<IFile> {
+    const fileDoc = new File(data);
+    return fileDoc.save();
+  }
+
+  /**
+   * Insert new ProcessingJob document into database
+   */
+  public async createProcessingJob(data: Partial<IProcessingJob>): Promise<IProcessingJob> {
+    const jobDoc = new ProcessingJob(data);
+    return jobDoc.save();
+  }
+
+  /**
+   * Insert new History record into database
+   */
+  public async createHistoryEntry(data: Partial<IHistory>): Promise<IHistory> {
+    const historyDoc = new History(data);
+    return historyDoc.save();
+  }
+}
+
+export const translateRepository = TranslateRepository.getInstance();

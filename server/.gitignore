@@ -1,0 +1,12 @@
+node_modules/
+dist/
+logs/*.log
+!logs/.gitkeep
+temp/*
+!temp/.gitkeep
+uploads/*
+!uploads/.gitkeep
+.env
+.env.production
+*.log
+.DS_Store
