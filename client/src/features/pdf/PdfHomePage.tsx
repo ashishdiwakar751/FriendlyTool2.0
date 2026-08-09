@@ -183,8 +183,8 @@ export const PdfHomePage: React.FC<PdfHomePageProps> = ({ onSelectTool: external
       const updatedRecents = await pdfService.getRecentPdfFiles();
       setRecentFiles(updatedRecents);
       appFoundationService.showToast('success', `${activeTool.name} execution completed!`);
-    } catch {
-      appFoundationService.showToast('error', 'Execution failed. Please try again.');
+    } catch (err: any) {
+      appFoundationService.showToast('error', err?.message || 'Execution failed. Please try again.');
     } finally {
       setIsProcessing(false);
       setProcessingProgress(null);

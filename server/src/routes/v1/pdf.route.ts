@@ -13,6 +13,11 @@ import { wordToPdfRouter } from '../../modules/pdf/word-to-pdf/word-to-pdf.route
 import { pdfToExcelRouter } from '../../modules/pdf/pdf-to-excel/pdf-to-excel.route.js';
 import { pdfToPowerPointRouter } from '../../modules/pdf/pdf-to-powerpoint/pdf-to-powerpoint.route.js';
 import { powerpointToPdfRouter } from '../../modules/pdf/powerpoint-to-pdf/powerpoint-to-pdf.route.js';
+import { pdfToTextRouter } from '../../modules/pdf/pdf-to-text/pdf-to-text.route.js';
+import { textToPdfRouter } from '../../modules/pdf/text-to-pdf/text-to-pdf.route.js';
+import { pdfToHtmlRouter } from '../../modules/pdf/pdf-to-html/pdf-to-html.route.js';
+import { htmlToPdfRouter } from '../../modules/pdf/html-to-pdf/html-to-pdf.route.js';
+import { pdfToZipRouter } from '../../modules/pdf/pdf-to-zip/pdf-to-zip.route.js';
 import { securityRouter } from './security.route.js';
 import { ocrRouter } from './ocr.route.js';
 import { aiRouter } from './ai.route.js';
@@ -34,6 +39,11 @@ pdfRouter.use('/', wordToPdfRouter);
 pdfRouter.use('/', pdfToExcelRouter);
 pdfRouter.use('/', pdfToPowerPointRouter);
 pdfRouter.use('/', powerpointToPdfRouter);
+pdfRouter.use('/', pdfToTextRouter);
+pdfRouter.use('/', textToPdfRouter);
+pdfRouter.use('/', pdfToHtmlRouter);
+pdfRouter.use('/', htmlToPdfRouter);
+pdfRouter.use('/', pdfToZipRouter);
 
 // PDF Sub-modules
 pdfRouter.use('/security', securityRouter);

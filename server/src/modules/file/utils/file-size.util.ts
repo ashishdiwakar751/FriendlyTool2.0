@@ -11,10 +11,6 @@ export function validateFileSize(
     return { isValid: false, error: 'Invalid file size byte count' };
   }
 
-  if (sizeInBytes === 0) {
-    return { isValid: false, error: 'Empty file uploads are not allowed' };
-  }
-
   if (sizeInBytes > maxSizeBytes) {
     const formattedLimit = formatFileSize(maxSizeBytes);
     const formattedActual = formatFileSize(sizeInBytes);

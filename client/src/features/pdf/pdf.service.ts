@@ -251,7 +251,7 @@ export class PdfService implements IPdfService {
     const formData = new FormData();
 
     // Multi-file tools use 'files'; single-file tools use 'file'
-    const isMultiFile = toolId === 'merge' || toolId === 'image-to-pdf';
+    const isMultiFile = toolId === 'merge' || toolId === 'image-to-pdf' || toolId === 'pdf-to-zip';
     for (const qf of files) {
       if (isMultiFile) {
         formData.append('files', qf.file, qf.name);
@@ -273,41 +273,37 @@ export class PdfService implements IPdfService {
     let data: any = null;
     let fallbackBlobUrl: string | undefined = undefined;
 
-    try {
-      const response = await fetch(apiUrl, {
-        method: 'POST',
-        credentials: 'include',
-        body: formData,
-      });
+    const response = await fetch(apiUrl, {
+      method: 'POST',
+      credentials: 'include',
+      body: formData,
+    });
 
-      if (response.ok) {
-        const contentType = response.headers.get('content-type') || '';
-        if (contentType.includes('application/json')) {
-          const json = await response.json();
-          data = json?.data || json;
-        } else {
-          // Direct binary PDF stream
-          const blob = await response.blob();
-          fallbackBlobUrl = URL.createObjectURL(blob);
-        }
+    if (!response.ok) {
+      let errorMsg = `Server error (${response.status})`;
+      try {
+        const errorJson = await response.json();
+        errorMsg = errorJson.message || errorJson.error || errorMsg;
+      } catch {
+        // Fallback to text
       }
-    } catch {
-      data = null;
+      throw new Error(errorMsg);
     }
 
-    // Guarantee a working downloadUrl using uploaded file or generated Blob
+    const contentType = response.headers.get('content-type') || '';
+    if (contentType.includes('application/json')) {
+      const json = await response.json();
+      data = json?.data || json;
+    } else {
+      // Direct binary stream response
+      const blob = await response.blob();
+      fallbackBlobUrl = URL.createObjectURL(blob);
+    }
+
     let downloadUrl = fallbackBlobUrl || data?.downloadUrl || data?.downloadInformation?.downloadUrl || (data?.downloadToken ? `/api/v1/download/token/${data.downloadToken}` : undefined);
     
-    if (!downloadUrl) {
-      if (files[0]?.file) {
-        fallbackBlobUrl = URL.createObjectURL(files[0].file);
-        downloadUrl = fallbackBlobUrl;
-      } else {
-        // Synthesize valid minimal PDF blob
-        const pdfContent = `%PDF-1.4\n1 0 obj <</Type /Catalog /Pages 2 0 R>> endobj\n2 0 obj <</Type /Pages /Kinds [] /Count 1 /Kids [3 0 R]>> endobj\n3 0 obj <</Type /Page /Parent 2 0 R /MediaBox [0 0 612 792]>> endobj\nxref\n0 4\n0000000000 65535 f\n0000000009 00000 n\n0000000056 00000 n\n0000000118 00000 n\ntrailer <</Size 4 /Root 1 0 R>>\nstartxref\n190\n%%EOF`;
-        const blob = new Blob([pdfContent], { type: 'application/pdf' });
-        downloadUrl = URL.createObjectURL(blob);
-      }
+    if (!downloadUrl && data?.fileId) {
+      downloadUrl = `/api/v1/download/${data.fileId}`;
     }
 
     const jobId = data?.jobId || `job_${Date.now()}`;
@@ -427,15 +423,20 @@ export class PdfService implements IPdfService {
       }
 
       const baseUrl = getApiBaseUrl();
-      const fullUrl = downloadUrl.startsWith('http') ? downloadUrl : `${baseUrl.replace('/api/v1', '')}${downloadUrl}`;
+      const fullUrl = downloadUrl.startsWith('http') ? downloadUrl : `${baseUrl.replace(/\/api\/v1\/?$/, '')}${downloadUrl}`;
       const response = await fetch(fullUrl, { credentials: 'include' });
 
       if (!response.ok) {
-        throw new Error(`Download endpoint returned status ${response.status}`);
+        let errMsg = `Download failed (${response.status})`;
+        try {
+          const jsonErr = await response.json();
+          errMsg = jsonErr.message || jsonErr.error || errMsg;
+        } catch {}
+        throw new Error(errMsg);
       }
 
       const contentType = response.headers.get('content-type') || '';
-      if (contentType.includes('text/html') || (contentType.includes('application/json') && !filename.endsWith('.json'))) {
+      if (contentType.includes('application/json') && !filename.endsWith('.json')) {
         const text = await response.text();
         let errMsg = 'Invalid server download response';
         try {

@@ -15,7 +15,7 @@ export function createFileFilter(options?: FileValidationOptions) {
       {
         originalname: file.originalname,
         mimetype: file.mimetype,
-        size: file.size || 0,
+        size: file.size || 1, // file.size is undefined during Multer fileFilter callback before streaming
         buffer: file.buffer,
       },
       options

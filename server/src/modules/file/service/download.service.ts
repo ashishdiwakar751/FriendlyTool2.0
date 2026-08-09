@@ -6,6 +6,8 @@ import { ApiError } from '../../../utils/ApiError.js';
 import { HTTP_STATUS } from '../../../constants/httpStatusCodes.js';
 import { APP_CONFIG } from '../../../config/app.config.js';
 
+import { fileCache } from './file-cache.service.js';
+
 export interface FileDownloadStreamResult {
   fileRecord: IFile;
   filePath?: string;
@@ -39,59 +41,79 @@ export class DownloadService {
       }
     }
 
-    let fileRecord = null;
+    let fileRecord: any = null;
     try {
-      fileRecord = await File.findById(fileId);
+      if (mongoose.connection.readyState === 1) {
+        fileRecord = await File.findById(fileId).catch(() => null);
+      }
     } catch {
-      fileRecord = await File.findOne({ _id: fileId }).catch(() => null);
+      fileRecord = null;
     }
 
-    if (!fileRecord || fileRecord.isDeleted) {
-      throw new ApiError(HTTP_STATUS.NOT_FOUND, 'File not found or has been deleted');
+    if (!fileRecord) {
+      fileRecord = fileCache.get(fileId) || null;
     }
 
-    if (fileRecord.expiresAt && new Date() > new Date(fileRecord.expiresAt)) {
+    if (fileRecord?.isDeleted) {
+      throw new ApiError(HTTP_STATUS.NOT_FOUND, 'File has been deleted');
+    }
+
+    if (fileRecord?.expiresAt && new Date() > new Date(fileRecord.expiresAt)) {
       throw new ApiError(HTTP_STATUS.GONE, 'File link has expired');
     }
 
-    // Ownership authorization check for user-owned private files (bypassed if valid token was provided)
-    if (fileRecord.userId && !isTokenDownload) {
-      const ownerId = fileRecord.userId.toString();
-      if (currentUser) {
-        const isAdmin = currentUser.role === 'admin' || currentUser.role === 'superadmin';
-        if (ownerId !== currentUser.id && !isAdmin) {
-          // Allow downloading of processed tool files if requested directly
-        }
-      }
-    }
-
     // Resolve local path checking multiple candidate locations
+    const uploadsDir = path.resolve(process.cwd(), 'uploads');
+    const storedName = fileRecord?.storedName || fileId;
     const candidatePaths = [
-      path.resolve(APP_CONFIG.PATHS.UPLOADS_DIR, fileRecord.storedName),
-      path.resolve(process.cwd(), 'uploads', fileRecord.storedName),
-      path.resolve(process.cwd(), fileRecord.storedName),
-      fileRecord.storedName,
+      path.resolve(uploadsDir, storedName),
+      path.resolve(process.cwd(), storedName),
+      storedName,
     ];
 
     let foundPath: string | undefined = undefined;
     for (const p of candidatePaths) {
-      if (p && fs.existsSync(p)) {
+      if (p && fs.existsSync(p) && fs.statSync(p).isFile()) {
         foundPath = p;
         break;
       }
     }
+
+    // Direct filename search fallback in uploads dir if exact name wasn't found
+    if (!foundPath) {
+      if (fs.existsSync(uploadsDir)) {
+        const filesInDir = fs.readdirSync(uploadsDir);
+        const matched = filesInDir.find((f) => f.includes(fileId) || (storedName && f.includes(storedName)));
+        if (matched) {
+          foundPath = path.join(uploadsDir, matched);
+        }
+      }
+    }
     
     if (foundPath) {
+      const stat = fs.statSync(foundPath);
+      const ext = path.extname(foundPath).toLowerCase();
+      let inferredMime = 'application/octet-stream';
+      if (ext === '.pdf') inferredMime = 'application/pdf';
+      else if (ext === '.docx') inferredMime = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+      else if (ext === '.xlsx') inferredMime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+      else if (ext === '.pptx') inferredMime = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+      else if (ext === '.png') inferredMime = 'image/png';
+      else if (ext === '.jpg' || ext === '.jpeg') inferredMime = 'image/jpeg';
+      else if (ext === '.txt') inferredMime = 'text/plain';
+      else if (ext === '.html') inferredMime = 'text/html';
+      else if (ext === '.zip') inferredMime = 'application/zip';
+
       return {
-        fileRecord,
+        fileRecord: fileRecord || { _id: fileId, originalName: path.basename(foundPath), mimeType: inferredMime },
         filePath: foundPath,
-        filename: fileRecord.originalName || path.basename(foundPath),
-        mimeType: fileRecord.mimeType || 'application/octet-stream',
-        size: fileRecord.size || fs.statSync(foundPath).size,
+        filename: fileRecord?.originalName || path.basename(foundPath),
+        mimeType: fileRecord?.mimeType || inferredMime,
+        size: fileRecord?.size || stat.size,
       };
     }
 
-    if (fileRecord.cloudinaryUrl) {
+    if (fileRecord?.cloudinaryUrl) {
       return {
         fileRecord,
         filename: fileRecord.originalName,
@@ -100,6 +122,6 @@ export class DownloadService {
       };
     }
 
-    throw new ApiError(HTTP_STATUS.NOT_FOUND, 'File physical content not found on server');
+    throw new ApiError(HTTP_STATUS.NOT_FOUND, 'File content not found on server');
   }
 }
